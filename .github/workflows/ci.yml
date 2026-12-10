@@ -20,6 +20,17 @@ jobs:
         run: |
           chmod +x bin/ara335
           make test
+      - name: Diagnóstico do SVG (se os testes falharem)
+        if: failure()
+        run: |
+          Rscript --version
+          locale
+          cp assets/grafico.svg /tmp/grafico-commitado.svg
+          Rscript tools/gerar_svg.R
+          echo "--- tamanhos: commitado x gerado ---"
+          wc -c /tmp/grafico-commitado.svg assets/grafico.svg
+          echo "--- diff (primeiras 60 linhas) ---"
+          diff /tmp/grafico-commitado.svg assets/grafico.svg | head -60 || true
       - name: Build
         run: make build
       - name: Demo
