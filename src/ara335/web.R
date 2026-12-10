@@ -111,8 +111,10 @@ grafico_svg_texto <- function() {
   }, finally = dev.off())
   txt <- paste(readLines(arquivo, warn = FALSE), collapse = "\n")
   unlink(arquivo)
-  txt
-}
+  # O arquivo termina com quebra de linha (convenção POSIX): o editor
+  # web do GitHub sempre salva assim, então o gerador emite igual.
+  paste0(txt, "\n")
+  }
 
 # ---------- Despachante ----------
 
