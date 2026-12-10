@@ -97,23 +97,58 @@ pagina_inicial <- function() {
 
 grafico_svg_texto <- function() {
   # Somas parciais da série harmônica alternada convergindo para ln 2.
+  # O SVG é montado à mão, sem o dispositivo svg() do R: a saída do
+  # dispositivo muda entre versões do R (no CI é a 4.5.2, local é a
+  # 4.3.3 — unidades pt, precisão dos glifos, grupos extras), então
+  # só o SVG montado à mão é determinístico em qualquer versão, e o
+  # teste de igualdade byte a byte passa em todo lugar.
   n <- 200
   s <- somas_parciais(termo_alternada, n)
-  arquivo <- tempfile(fileext = ".svg")
-  svg(arquivo, width = 8, height = 5)
-  tryCatch({
-    plot(seq_len(n), s, type = "l", col = "#1a5276", lwd = 2,
-         xlab = "n (termos)", ylab = "S_n",
-         main = "Série harmônica alternada → ln 2")
-    abline(h = log(2), col = "#27ae60", lty = 2, lwd = 2)
-    legend("bottomright", legend = c("S_n", "ln 2 ≈ 0,693147"),
-           col = c("#1a5276", "#27ae60"), lty = c(1, 2), lwd = 2)
-  }, finally = dev.off())
-  txt <- paste(readLines(arquivo, warn = FALSE), collapse = "\n")
-  unlink(arquivo)
+  largura <- 640
+  altura <- 400
+  margem_esq <- 60
+  margem_dir <- 20
+  margem_topo <- 40
+  margem_base <- 40
+  px0 <- margem_esq
+  px1 <- largura - margem_dir
+  py0 <- altura - margem_base # y = 0
+  py1 <- margem_topo          # y = 1
+  ymin <- 0
+  ymax <- 1
+  py_ln2 <- py0 - (log(2) - ymin) / (ymax - ymin) * (py0 - py1)
+  pontos <- character(n)
+  for (i in seq_len(n)) {
+    x <- i / n
+    px <- px0 + x * (px1 - px0)
+    py <- py0 - (s[i] - ymin) / (ymax - ymin) * (py0 - py1)
+    pontos[i] <- sprintf("%.2f,%.2f", px, py)
+  }
+  ticks_x <- vapply(c(0, 100, 200), function(t) {
+    px <- px0 + (t / n) * (px1 - px0)
+    sprintf('<text x="%.2f" y="%d" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#555555">%d</text>', px, py0 + 16, t)
+  }, character(1))
+  ticks_y <- vapply(c(0, 0.5, 1), function(t) {
+    py <- py0 - t * (py0 - py1)
+    sprintf('<text x="%d" y="%.2f" text-anchor="end" font-family="sans-serif" font-size="11" fill="#555555">%.1f</text>', px0 - 6, py + 4, t)
+  }, character(1))
+  linhas <- c(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">',
+    '<rect width="640" height="400" fill="#ffffff"/>',
+    '<text x="320" y="24" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="bold" fill="#1a5276">Série harmônica alternada → ln 2</text>',
+    sprintf('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#333333" stroke-width="1"/>', px0, py0, px1, py0),
+    sprintf('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#333333" stroke-width="1"/>', px0, py0, px0, py1),
+    sprintf('<line x1="%d" y1="%.2f" x2="%d" y2="%.2f" stroke="#27ae60" stroke-width="1" stroke-dasharray="5,4"/>', px0, py_ln2, px1, py_ln2),
+    ticks_x,
+    ticks_y,
+    sprintf('<polyline points="%s" fill="none" stroke="#1a5276" stroke-width="2"/>', paste(pontos, collapse = " ")),
+    '<text x="320" y="388" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#555555">n (termos)</text>',
+    '<text x="14" y="200" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#555555">S_n</text>',
+    '<text x="620" y="200" text-anchor="end" font-family="sans-serif" font-size="12" fill="#27ae60">ln 2 ≈ 0,693147</text>',
+    '</svg>')
   # O arquivo termina com quebra de linha (convenção POSIX): o editor
   # web do GitHub sempre salva assim, então o gerador emite igual.
-  paste0(txt, "\n")
+  paste0(paste(linhas, collapse = "\n"), "\n")
 }
 
 # ---------- Despachante ----------
